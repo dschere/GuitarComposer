@@ -175,6 +175,7 @@ class TrackPresenter(QWidget):
         self.current_tep : TabEventPresenter | None = None
         self.track_model = track_model
         self.mp_map = {}
+        self.current_play_line_tep : TabEventPresenter | None = None
 
         for measure in track_model.measures:
             mp = MeasurePresenter(measure, track_model)
@@ -245,12 +246,15 @@ class TrackPresenter(QWidget):
             if not tp:
                 pass
             elif evt.ev_type == evt.TABEVENT_HIGHLIGHT_ON:
+                if isinstance(self.current_play_line_tep,TabEventPresenter):
+                    self.current_play_line_tep.clear_play_line()
                 #logging.info("set_play_line tp id %ld" % id(tp))
                 tp.set_play_line()
+                self.current_play_line_tep = tp
                 self.overlay.setup(self.track_model, self.mp_map)
-            elif evt.ev_type == evt.TABEVENT_HIGHLIGHT_OFF:
+            #elif evt.ev_type == evt.TABEVENT_HIGHLIGHT_OFF:
                 #logging.info("clear_play_line tp id %ld" % id(tp))
-                tp.clear_play_line()
+            #    tp.clear_play_line()
                             
 
     def cursor_up(self):

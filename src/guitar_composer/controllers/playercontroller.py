@@ -99,7 +99,7 @@ class PlayerController:
     def play(self):
         """Start or resume playback of all tracks in the current song."""
         if self.current_song:
-            if self.p is not None:
+            if self.p is not None and self.p.can_resume():
                 self.p.resume()
             else:
                 self.p = Player(self.current_song.tracks)

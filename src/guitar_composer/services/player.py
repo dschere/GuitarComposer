@@ -7,6 +7,7 @@ Processes track(s) and allows user to rewind pause skip etc.
 
 from typing import List, Tuple
 from guitar_composer.models.measure import Measure, TabEvent, DynamicVariance
+from guitar_composer.models.note import Note
 from guitar_composer.models.song import Song
 from guitar_composer.models.track import Track
 from PyQt6.QtCore import QObject, QTimer, QThread, pyqtSignal
@@ -15,7 +16,7 @@ import time
 from guitar_composer.music.constants import Dynamic
 from guitar_composer.music.instrument import Instrument
 from threading import Event as thread_event
-from threading import Lock
+from threading import Lock, Timer  
 #from threading import Timer
 from guitar_composer.util.gctimer import GcTimer
 
@@ -155,11 +156,11 @@ class track_player_api(QObject):
         self.track.set_moment(start_measure, 0)
         self.is_playing = is_playing
         self.start_measure = start_measure
-        self.timer_loop_lock = Lock()
+        #self.timer_loop_lock = Lock()
         self.current_dynamic_variance : DynamicVariance | None = None
 
-        self.linear_tabs = [] 
         self.linear_tab_idx = 0
+        self.linear_tabs = compile_track(self.track)
 
     def _play_current_moment(self) -> Tuple[float,bool]:
         """
@@ -197,7 +198,12 @@ class track_player_api(QObject):
         
     def _play_loop(self, i, linear_tabs):
         self.linear_tab_idx = i
-        if i < len(linear_tabs) and self.is_playing.is_set():
+
+
+        if i == len(linear_tabs): 
+            self.stop() 
+
+        elif self.is_playing.is_set():
             (tab_event, measure) = linear_tabs[i]
             (ts, bpm, _, _) = self.track.getMeasureParams(measure)
     
@@ -250,10 +256,15 @@ class track_player_api(QObject):
 
         
     def play(self):
-        self.linear_tabs = compile_track(self.track)
+        
         if len(self.linear_tabs) > 0:
             self.is_playing.set()
-            self._play_loop(0, self.linear_tabs)     
+            t = Timer(0, self._play_loop, (0, self.linear_tabs,))
+            t.start()
+            #self._play_loop(0, self.linear_tabs)     
+
+    def can_resume(self):
+        return self.linear_tab_idx < len(self.linear_tabs)         
 
     def resume(self):
         if self.linear_tab_idx < len(self.linear_tabs):
@@ -334,6 +345,12 @@ class Player:
         for p in self.track_players:
             p.pause()
             p.expected_tm = None
+
+    def can_resume(self):
+        for p in self.track_players:
+            if not p.can_resume():
+                return False    
+        return True
 
     def resume(self):
         for p in self.track_players:
